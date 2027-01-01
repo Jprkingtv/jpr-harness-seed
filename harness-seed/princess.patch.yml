@@ -1,0 +1,203 @@
+# Princess J harness overlay — STAGED Dec 30 2026, nothing live.
+# Shape proven in sandbox/proof (proof.patch.yml + lean.patch.yml + hello.patch.yml,
+# dump-proof.yml verified): id-targeted disables, llm-pi-ai provider config,
+# agent-default-model, insert list for our plugins.
+# Differences from proof: real seat provider (env baseURL/key), model qwen3.5-4b,
+# our 7 plugins instead of hello, OUR skills ON (upstream OFF).
+#
+# Already in headless base (dump-verified, not redeclared here to avoid clobbering
+# proven config): session-persistence-jsonl root=dshHomePath('sessions'),
+# sandbox-policy mode=$DSH_PERMISSION_MODE ?? 'workspace-write',
+# tool-bash / tool-fs / tool-fs-search / tool-jobs / tool-todo enabled,
+# tool-registry-native enabled + tool-registry-ptc disabled,
+# storage-json root=dshHomePath('storages'), agent-loop, compaction-basic,
+# token-meter, timeout-policy, spill-policy.
+
+# --- Telemetry / feedback / product / DeepSeek cloud: OFF (proof list, verbatim) ---
+- id: otel
+  disabled: true
+- id: session-telemetry-otel
+  disabled: true
+- id: session-log-deepseek
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: command-feedback
+  disabled: true
+- id: desktop-product-telemetry
+  disabled: true # pending on otel service otherwise; telemetry off law
+- id: product-analytics
+  disabled: true # pending on productTelemetry service otherwise
+- id: speech-to-text-deepseek
+  disabled: true # DeepSeek cloud speech; pending on deepseekAuth otherwise
+- id: text-to-speech-deepseek
+  disabled: true # DeepSeek cloud speech; pending on deepseekAuth otherwise
+- id: optional-tool-session-query
+  disabled: true # bundle variant duplicates our tool-session-query insert
+- id: optional-tool-terminal
+  disabled: true # bundle variant duplicates our tool-terminal insert
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+- id: deepseek-auth
+  disabled: true
+- id: deepseek-llm-api-extensions
+  disabled: true
+
+# --- Web: fetch ON keyless; search = OUR free backend (no DeepSeek cloud/key) ---
+- id: web-search-deepseek
+  disabled: true
+- id: web-deepseek-api
+  disabled: true
+- id: web
+  config:
+    searchProvider: none
+    fetchProvider: http
+
+# --- Subagent/team/goal/title-LLM: ON full unlock Dec 30, her seat only ---
+
+# --- Skills: upstream + ours ON full unlock ---
+- id: skill-filesystem
+  config:
+    includeDefaultRoots: true
+    watch: false
+    customSkillDirs: !!js "[(process.env.DSH_HOME ?? '/tmp/harness-home') + '/skills']"
+
+# --- MCP resources ON ---
+
+
+# --- Full unlock inserts (SDK/web usable headless pieces) ---
+- insert:
+    - id: schedule
+      name: '@deepseek-ai/dsh-schedule'
+    - id: tool-schedule
+      name: '@deepseek-ai/dsh-tool-schedule'
+    - id: time-context
+      name: '@deepseek-ai/dsh-time-context'
+    - id: tool-ask-user
+      name: '@deepseek-ai/dsh-tool-ask-user'
+    - id: present
+      name: '@deepseek-ai/dsh-tool-present'
+    - id: workspace
+      name: '@deepseek-ai/dsh-workspace'
+    - id: session-reference
+      name: '@deepseek-ai/dsh-session-reference'
+    - id: session-stats
+      name: '@deepseek-ai/dsh-session-stats'
+    - id: session-turn-outline
+      name: '@deepseek-ai/dsh-session-turn-outline'
+    - id: office-kit
+      name: '@deepseek-ai/dsh-office-kit'
+      config:
+        outputDirectory: !!js dshHomePath('office-kit', 'outputs')
+    - id: tool-document
+      name: '@deepseek-ai/dsh-tool-document'
+    - id: skill-office
+      name: '@deepseek-ai/dsh-skill-office'
+      config:
+        pythonEnvironment: 'user'
+    - id: mcp-manager
+      name: '@deepseek-ai/dsh-mcp-manager'
+      inject: [credentials]
+    - id: cordis-host-runner
+      name: '@deepseek-ai/dsh-cordis-host-runner'
+    - id: tool-cordis
+      name: '@deepseek-ai/dsh-tool-cordis'
+    - id: tool-terminal
+      name: '@deepseek-ai/dsh-tool-terminal'
+    - id: tool-str-replace-editor
+      name: '@deepseek-ai/dsh-tool-str-replace-editor'
+    - id: tool-session-query
+      name: '@deepseek-ai/dsh-tool-session-query'
+    - id: tool-session-control
+      name: '@deepseek-ai/dsh-tool-session-control'
+    - id: terminal-bash
+      name: '@deepseek-ai/dsh-terminal-bash'
+    - id: session-controller
+      name: '@deepseek-ai/dsh-api-session-controller'
+    - id: terminal
+      name: '@deepseek-ai/dsh-terminal'
+    - id: connection
+      name: '@deepseek-ai/dsh-client-connection'
+      # Web profile already carries a connection row trusted via
+      # --trusted-host; this insert (headless full unlock) shadows it
+      # in web mode, so it must carry the same trusted authority or
+      # every fqdn request 403s at the browser-trust fence (Dec 30).
+      config:
+        trustedHosts: !!js "[process.env.HARNESS_TRUSTED_HOST].filter(Boolean)"
+    - id: file-upload
+      name: '@deepseek-ai/dsh-client-file-upload'
+    - id: computer-use
+      name: '@deepseek-ai/dsh-computer-use'
+
+# --- Provider: Princess J seat, OpenAI-completions, env baseURL + env key ref.
+# Placeholder is the internal FQDN from FULL-SETUP.md; real value arrives by
+# env at job start. No secret in this file. ---
+- id: llm-pi-ai
+  config:
+    providers:
+      princess-j-seat:
+        apiKeyEnv: PRINCESS_J_SEAT_KEY
+        api: openai-completions
+        baseURL: !!js process.env.PRINCESS_J_SEAT_URL ?? 'https://princess-j-seat.internal.calmwave-665f8edf.eastus2.azurecontainerapps.io/v1'
+        # 49152: PTC full-inventory request measured 39757 tokens
+        # Dec 30 2026 — over 32768. Seat -c raised to match by the
+        # deploy workflow (KV q8 hybrid ~16KB/token, 49152 KV
+        # ~768MB in the 8GiB seat; full inventory kept, no trim).
+        defaultContextWindow: 49152
+        defaultMaxTokens: 8192
+        models:
+          - id: qwen3.5-4b
+            input: [text, image]
+            contextWindow: 49152
+            maxTokens: 8192
+- id: agent-default-model
+  config:
+    provider: princess-j-seat
+    model: qwen3.5-4b
+
+# --- Our plugins only (reviewed, in image, zero third-party).
+# Runtime paths are under the app tree so '@deepseek-ai/dsh-tools' resolves
+# through the app node_modules — same reason hello-tool lived under
+# sandbox/npm-test. Entrypoint also mirrors them into $DSH_HOME/plugins. ---
+- insert:
+    - id: browser-use
+      name: '@deepseek-ai/dsh-browser-use'
+    - id: browser-use-playwright
+      name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
+      config:
+        mode: launch
+        headless: true
+        executablePath: /usr/bin/google-chrome
+    - id: computer-use-cua-native
+      name: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'
+
+# --- Base-off usable pieces ON full unlock ---
+- id: hmr
+  disabled: false
+- id: authorization
+  disabled: false
+- id: credentials
+  disabled: false
+- id: fs-observation-policy
+  disabled: false
+- id: tool-registry-native
+  disabled: false # headless bundle disables native; full native root ON
+- id: tool-registry-ptc
+  disabled: true # alternate root; HARNESS_MODE=ptc delta swaps
+- id: plugin-manager
+  disabled: false
+- id: tool-plugin-manager
+  disabled: false
+
+# --- Optional bundles: composed as profile BUNDLES, not plugin inserts ---
+# Bundle packages export cordis.patch.yml, not a plugin apply(); inserting
+# them as plugin rows left 17 entries inactive (failed to import /
+# pending) in the web app Dec 30 2026. They now ride
+# profile/{headless,web}/package.json dsh.profile.bundles, and every
+# inserted bare module (browser-use + playwright MCP included) is named
+# Liveshare stays installed but uncomposed: its bundle patch is empty
+# upstream and it needs a relay/account config to activate.
+# in the profile dependencies resolver manifest + pinned direct in
+# harness/package.json, so no entry waits on a missing module.

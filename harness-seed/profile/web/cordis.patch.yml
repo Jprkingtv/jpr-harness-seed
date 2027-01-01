@@ -1,0 +1,3 @@
+# Profile-local patch layer stays empty: the Princess overlay
+# (princess.patch.yml) is applied by entrypoint via --patch.
+[]

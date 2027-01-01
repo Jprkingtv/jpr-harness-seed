@@ -1,0 +1,4 @@
+# Profile-local patch layer stays empty: the Princess overlay
+# (princess.patch.yml, telemetry off baked in) is applied by entrypoint
+# via --patch on every run, so it can never be edited away on the share.
+[]
